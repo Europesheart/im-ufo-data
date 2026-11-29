@@ -1,9 +1,9 @@
 """Official US items (PURSUE + AARO) at REGION level -> stage/official.geojson
 
 PURSUE: data-src/raw/pursue-uap-data.csv, the CSV the official page https://www.war.gov/UFO/ loads
-        (https://www.war.gov/Portals/1/Interactive/2026/UFO/uap-data.csv). Release 07 (2026-10-23)
-        took it from 450 to 478 rows. war.gov answers 403 to this network and to Actions; the
-        2026-10-25 file is the official CSV captured the same day by a browser fetch.
+        (https://www.war.gov/Portals/1/Interactive/2026/UFO/uap-data.csv). Release 08 (2026-11-20)
+        took it from 478 to 521 rows. war.gov answers 403 to this network and to Actions; the
+        file is the official CSV captured by a browser fetch (Release 08 on 2026-11-29).
         Fields used: Title, Agency,
         Release Date, Incident Date, Incident Location, Description Blurb, PDF | Image Link.
 AARO  : items transcribed from https://www.aaro.mil/UAP-Cases/Official-UAP-Imagery/ and
@@ -51,6 +51,10 @@ REGION = {  # name -> (lat, lon, precision_km, country)
  "canada": (56.0, -96.0, 2000, "CA"), "morocco": (31.8, -7.1, 500, "MA"), "alaska": (64.2, -153.0, 900, "US"),
  "catalina island, california": (33.39, -118.42, 20, "US"),
  "san fransisco, california": (37.77, -122.42, 25, "US"), "san francisco, california": (37.77, -122.42, 25, "US"),
+ # Release 08 names. "washington" is the state; "washington, d.c." stays the city key above.
+ "massachusetts": (42.25, -71.8, 120, "US"), "michigan": (44.3, -85.4, 350, "US"),
+ "nebraska": (41.5, -99.8, 350, "US"), "washington": (47.4, -120.5, 300, "US"),
+ "california": (36.8, -119.5, 500, "US"), "peru": (-9.2, -75.0, 800, "PE"),
 }
 SKIP_LOC = {"moon", "low earth orbit", "low-earth orbit", "cislunar space", "various", "pacific time zone",
             "united states", "north america", "northcom", "indo-pacom", "indopacom", "montana, utah",
@@ -91,6 +95,12 @@ def pursue(stats):
         if loc.lower() in SKIP_LOC: stats["pursue_skip_location"] += 1; continue
         if loc.lower() not in REGION: stats["pursue_skip_unknown_region"] += 1; print("  ? region", loc); continue
         y, date, prec = parse_date(r["Incident Date"])
+        # Release 08 stamps some rows M/D/05 while the title's trailing year is the event
+        # (D165 radar 2023, D201 Iran 1957, videos PR166/168/169). Leave every other mismatch.
+        stamped_05 = re.match(r"^\d{1,2}/\d{1,2}/05\b", str(r["Incident Date"]).strip())
+        title_year = re.search(r",\s*((?:19|20)\d{2})\s*$", title)
+        if stamped_05 and title_year and int(title_year.group(1)) != 2005:
+            y, date, prec = int(title_year.group(1)), title_year.group(1), "year"
         if not y:
             m = re.search(r"\b(19\d{2}|20\d{2})\b", title)   # year in official title, e.g. '..., 2020'
             if m: y, date, prec = int(m.group(1)), m.group(1), "year"
